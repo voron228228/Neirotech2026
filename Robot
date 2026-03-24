@@ -1,0 +1,94 @@
+import cv2
+import numpy as np
+
+# файл
+log = open("user.txt", "a")
+number = 0
+
+video_path = 'C:\\Users\\Школа\\Desktop\\Day1 2\\checklile\\for_pub\\eval3\\robot_2026-03-13_11-05-12.avi'
+
+cap = cv2.VideoCapture(video_path)
+#граница цвета
+lower = np.array([0, 0, 0])
+upper = np.array([180, 255, 100])
+
+while cap.isOpened():
+    ret, frame = cap.read()
+    number += 1
+    if not ret:
+        break
+    
+    #цвет
+    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+
+    height, width = frame.shape[:2]
+
+    # низ
+    roi = frame[height // 2:, :]
+
+    # дорога
+    gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+    _, mask = cv2.threshold(gray, 80, 255, cv2.THRESH_BINARY_INV)
+    dark_pixels = np.where(gray < 80)
+
+    if len(dark_pixels[0]) > 0:
+        # Центр
+        center_x = int(np.mean(dark_pixels[1]))
+        center_y = height // 2 + int(np.mean(dark_pixels[0]))
+
+        # точка
+        cv2.circle(frame, (center_x, center_y), 10, (0, 0, 255), -1)
+
+    points = np.where(mask == 255)
+
+    if len(points[0]) > 50:
+        center = np.mean(points[1])
+        error = center - width / 2
+
+        kp = 0.2  # Основной коэффициент
+
+        # Базовая скорость
+        base_speed = 170
+
+        # Рассчитываем разницу
+        diff = error * kp
+
+        # Ограничиваем
+        max_diff = 170
+        diff = max(-max_diff, min(max_diff, diff))
+
+        # Рассчитываем скорости
+        left = base_speed + diff
+        right = base_speed - diff
+
+        # Ограничиваем
+        left = max(0, min(200, left))
+        right = max(0, min(200, right))
+
+        # Округляем до целых
+        left = round(left)
+        right = round(right)
+
+    else:
+        left = 0
+        right = 0
+
+    # Сохраняем
+    li = f"{number:.0f} {left:.0f} {right:.0f}\n"
+    log.write(li)
+
+    # Показываем
+    cv2.putText(frame, f"L:{left:.0f} R:{right:.0f}", (10, 30),
+                cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
+    cv2.imshow('Robot', frame)
+
+    if cv2.waitKey(1) & 0xFF == ord('q'):
+        break
+
+cap.release()
+cv2.destroyAllWindows()
+log.close()
+
+
+
+
